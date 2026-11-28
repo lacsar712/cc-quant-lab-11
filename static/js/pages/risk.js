@@ -5,6 +5,11 @@ export const RiskPanel = {
   data() {
     return { alerts: [], scanning: false };
   },
+  computed: {
+    offRejects() {
+      return this.alerts.filter((a) => a.类别 === "停用联拒");
+    },
+  },
   async mounted() {
     await this.load();
   },
@@ -14,6 +19,10 @@ export const RiskPanel = {
     <div class="sim-bar">
       <button :disabled="scanning" @click="scan">扫描组合风险</button>
     </div>
+    <p v-if="offRejects.length" class="off-reject-note">
+      <strong>停用联拒</strong>
+      停用策开批被拒 {{ offRejects.length }} 次：{{ offRejects[0].摘要 }}
+    </p>
     <table class="data-table" style="margin-top:0.75rem">
       <thead><tr><th>级别</th><th>类别</th><th>摘要</th><th>时间</th><th></th></tr></thead>
       <tbody>

@@ -47,11 +47,22 @@ const App = {
       sim: { direction: "多", offset: "开", lots: 1, price: "" },
       loadingKline: false,
       lastBatchEquity: [],
+      strategyDetail: null,
     };
   },
   computed: {
     activeMenu() {
       return this.menu.find((m) => m.key === this.route) || this.menu[0];
+    },
+    selectedStrategyRow() {
+      return this.strategies.find((s) => s.id === this.selectedStrategy) || null;
+    },
+    selectedStrategyStopped() {
+      return !!this.selectedStrategyRow && this.selectedStrategyRow.状态 === "停用";
+    },
+    selectedRejectReason() {
+      if (!this.selectedStrategyStopped) return "";
+      return `停用策略联拒开批：策略「${this.selectedStrategyRow.名称}」已停用，已拒`;
     },
     panelComponent() {
       const map = {
@@ -68,6 +79,9 @@ const App = {
   watch: {
     selectedSymbol() {
       this.fetchKlines();
+    },
+    selectedStrategy() {
+      this.fetchStrategyDetail();
     },
   },
   async mounted() {
@@ -119,6 +133,7 @@ const App = {
         }
       }
       await this.fetchKlines();
+      await this.fetchStrategyDetail();
       this.$nextTick(() => this.paintCharts());
     },
     selectSymbol(sym) {
@@ -126,6 +141,17 @@ const App = {
     },
     selectStrategy(s) {
       this.selectedStrategy = s.id;
+    },
+    async fetchStrategyDetail() {
+      if (!this.selectedStrategy) {
+        this.strategyDetail = null;
+        return;
+      }
+      try {
+        this.strategyDetail = await api.strategyDetail(this.selectedStrategy);
+      } catch (e) {
+        this.strategyDetail = null;
+      }
     },
     async loadSamples(sym) {
       try {
@@ -197,6 +223,10 @@ const App = {
         this.toast = "请选择品种与策略";
         return;
       }
+      if (this.selectedStrategyStopped) {
+        this.toast = this.selectedRejectReason;
+        return;
+      }
       try {
         const res = await api.runBacktest({
           strategy_id: this.selectedStrategy,
@@ -206,8 +236,12 @@ const App = {
         const eq = await api.batchEquity(res.batch_id);
         this.lastBatchEquity = eq.points || [];
         this.$nextTick(() => this.paintCharts());
+        const strat = await api.strategies();
+        this.strategies = strat.items || [];
       } catch (e) {
         this.toast = e.message;
+        const strat = await api.strategies();
+        this.strategies = strat.items || [];
       }
     },
   },
@@ -239,10 +273,22 @@ const App = {
         <h3>策略列表</h3>
         <button v-for="st in strategies" :key="st.id"
           class="strategy-item"
-          :class="{ sel: selectedStrategy === st.id }"
+          :class="{ sel: selectedStrategy === st.id, 'strategy-off': st.状态 === '停用' }"
           @click="selectStrategy(st)">
           {{ st.名称 }} <span class="num">[{{ st.状态 }}]</span>
+          <span v-if="st.状态 === '停用'" class="off-tag">停用</span>
         </button>
+        <p v-if="selectedStrategyStopped" class="off-reject-note">
+          <strong>停用联拒</strong> {{ selectedRejectReason }}，快速回测已联拒
+        </p>
+        <div v-if="selectedStrategyRow" class="strategy-detail">
+          <h3>策详</h3>
+          <p class="num">策略 #{{ selectedStrategyRow.id }} · {{ selectedStrategyRow.状态 }}</p>
+          <p class="num">开批：{{ selectedStrategyStopped ? "联拒" : "准入" }}</p>
+          <p v-if="selectedStrategyStopped" class="alert-warn">
+            {{ (strategyDetail && strategyDetail.开批拒因) || selectedRejectReason }}
+          </p>
+        </div>
       </aside>
       <main class="col">
         <h3>K线（简易）</h3>

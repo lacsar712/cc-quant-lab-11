@@ -196,6 +196,24 @@ async def api_strategies():
         return jsonify({"items": strat_svc.list_strategies(conn)})
 
 
+@app.get("/api/strategies/<int:sid>")
+async def api_strategy_detail(sid: int):
+    gate = _auth_json()
+    if gate:
+        return gate
+    with get_db() as conn:
+        item = strat_svc.get_strategy(conn, sid)
+        if not item:
+            return jsonify({"detail": "策略不存在"}), 404
+        item["停用"] = strat_svc.is_stopped(item.get("状态"))
+        item["开批拒因"] = (
+            bt_svc.reject_reason(item.get("名称", str(sid)))
+            if item["停用"]
+            else ""
+        )
+    return jsonify(item)
+
+
 @app.post("/api/strategies")
 async def api_register_strategy():
     gate = _auth_json()
@@ -235,7 +253,24 @@ async def api_batches():
     if gate:
         return gate
     with get_db() as conn:
-        return jsonify({"items": bt_svc.list_batches(conn)})
+        return jsonify(
+            {
+                "items": bt_svc.list_batches(conn),
+                "rejections": bt_svc.list_rejections(conn),
+            }
+        )
+
+
+@app.get("/api/backtest/batches/<int:bid>")
+async def api_batch_detail(bid: int):
+    gate = _auth_json()
+    if gate:
+        return gate
+    with get_db() as conn:
+        item = bt_svc.batch_detail(conn, bid)
+    if not item:
+        return jsonify({"detail": "回测批不存在"}), 404
+    return jsonify(item)
 
 
 @app.post("/api/backtest/run")

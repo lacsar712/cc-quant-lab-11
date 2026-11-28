@@ -281,6 +281,39 @@ body {
   color: var(--red);
 }
 
+.off-tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--red);
+  color: var(--red);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.off-reject-note {
+  margin: 0.5rem 0;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid var(--red);
+  background: #f7ece6;
+  color: #7a2f2f;
+  font-size: 0.82rem;
+}
+
+.off-reject-note strong {
+  margin-right: 0.4rem;
+}
+
+.strategy-item.strategy-off {
+  color: #8b7f70;
+  text-decoration: line-through;
+}
+
+.dirty-row {
+  background: #f3ece2;
+  color: #7a6a58;
+}
+
 .panel-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

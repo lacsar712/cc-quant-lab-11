@@ -32,6 +32,9 @@ export const api = {
   async strategies() {
     return parseJson(await fetch("/api/strategies"));
   },
+  async strategyDetail(id) {
+    return parseJson(await fetch(`/api/strategies/${id}`));
+  },
   async registerStrategy(payload) {
     return parseJson(
       await fetch("/api/strategies", {
@@ -64,6 +67,9 @@ export const api = {
   },
   async batchEquity(id) {
     return parseJson(await fetch(`/api/backtest/batches/${id}/equity`));
+  },
+  async batchDetail(id) {
+    return parseJson(await fetch(`/api/backtest/batches/${id}`));
   },
   async positions() {
     return parseJson(await fetch("/api/sim/positions"));

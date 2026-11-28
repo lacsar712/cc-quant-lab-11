@@ -5,6 +5,20 @@ import json
 
 from app.db import rows_to_list
 
+# 停用位：开批联拒的唯一判定源。启用策集合 = 状态不属于停用。
+STOPPED_STATUS = "停用"
+ENABLED_STATUSES = ("就绪", "启用", "草稿")
+
+
+def is_stopped(status: str | None) -> bool:
+    return (status or "").strip() == STOPPED_STATUS
+
+
+def enabled_strategy_ids(conn) -> set[int]:
+    """开批读用的启用策集合（停用轨不入集）。"""
+    rows = conn.execute("SELECT id FROM 策略 WHERE 状态 <> ?", (STOPPED_STATUS,)).fetchall()
+    return {r["id"] for r in rows}
+
 
 def list_strategies(conn) -> list[dict]:
     cur = conn.execute(

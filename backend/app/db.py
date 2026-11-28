@@ -64,8 +64,52 @@ CREATE TABLE IF NOT EXISTS 回测批次 (
     胜率 REAL,
     最大回撤 REAL,
     运行时刻 TEXT NOT NULL DEFAULT (datetime('now')),
+    开批状态 TEXT,
+    脏批 INTEGER NOT NULL DEFAULT 0,
+    拒因 TEXT,
+    沉档时刻 TEXT,
     FOREIGN KEY (策略_id) REFERENCES 策略(id),
     FOREIGN KEY (品种_id) REFERENCES 品种(id)
+);
+
+-- 准入轨：启用段开批账（与现行表同票双写）
+CREATE TABLE IF NOT EXISTS 回测开批账 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    回测批次_id INTEGER NOT NULL UNIQUE,
+    批次号 TEXT NOT NULL,
+    策略_id INTEGER NOT NULL,
+    品种_id INTEGER NOT NULL,
+    开批状态 TEXT NOT NULL,
+    开批时刻 TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (回测批次_id) REFERENCES 回测批次(id)
+);
+
+-- 停用轨：联拒账册（停用与开批联拒时写出“停用已拒”）
+CREATE TABLE IF NOT EXISTS 回测拦截账 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    策略_id INTEGER,
+    品种_id INTEGER,
+    批次号 TEXT,
+    拒因 TEXT NOT NULL,
+    请求时刻 TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 冷档影子：脏批沉档，现行表只读启用段
+CREATE TABLE IF NOT EXISTS 回测冷档 (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    回测批次_id INTEGER NOT NULL UNIQUE,
+    批次号 TEXT NOT NULL,
+    策略_id INTEGER NOT NULL,
+    品种_id INTEGER NOT NULL,
+    起始资金 REAL,
+    结束资金 REAL,
+    原状态 TEXT,
+    原胜率 REAL,
+    原最大回撤 REAL,
+    运行时刻 TEXT,
+    拒因 TEXT NOT NULL,
+    沉档时刻 TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (回测批次_id) REFERENCES 回测批次(id)
 );
 
 CREATE TABLE IF NOT EXISTS 权益点 (
@@ -158,6 +202,20 @@ def get_db(db_path: str | None = None):
 def init_db(db_path: str | None = None) -> None:
     with get_db(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate(conn)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """旧库补列：停用联拒所需的状态指纹、脏批与拒因。"""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(回测批次)").fetchall()}
+    for name, ddl in (
+        ("开批状态", "ALTER TABLE 回测批次 ADD COLUMN 开批状态 TEXT"),
+        ("脏批", "ALTER TABLE 回测批次 ADD COLUMN 脏批 INTEGER NOT NULL DEFAULT 0"),
+        ("拒因", "ALTER TABLE 回测批次 ADD COLUMN 拒因 TEXT"),
+        ("沉档时刻", "ALTER TABLE 回测批次 ADD COLUMN 沉档时刻 TEXT"),
+    ):
+        if name not in cols:
+            conn.execute(ddl)
 
 
 def row_to_dict(row: sqlite3.Row | None):

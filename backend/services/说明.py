@@ -4,11 +4,15 @@ from __future__ import annotations
 from app.config import Config
 from app.db import rows_to_list
 
+from services import 回测 as bt_svc
+
 
 def lab_overview(conn) -> dict:
     counts = {}
-    for table in ("品种", "策略", "回测批次", "仿真成交", "风控告警", "盈亏日结"):
+    for table in ("品种", "策略", "仿真成交", "风控告警", "盈亏日结"):
         counts[table] = conn.execute(f"SELECT COUNT(*) c FROM {table}").fetchone()["c"]
+    # 回测批次与脏批统计只读启用段，脏批不入统计
+    counts.update(bt_svc.batch_stats(conn))
     open_alerts = conn.execute(
         "SELECT COUNT(*) c FROM 风控告警 WHERE 已处置=0"
     ).fetchone()["c"]
